@@ -25,8 +25,7 @@ You get the kit about a week before the in-class exam. Read it, play some Hexapa
 ### In-class coding
 
 - **Before the clock starts:** clone a fresh copy of the kit and run `mvn package`. The clock starts once it builds.
-- **Allowed:** one page of handwritten notes.
-- **Not allowed:** the internet and AI tools, except for `git push` at the end.
+- **Allowed:** your notes, the internet and AI tools. Whatever you use, you must be able to explain your code in the oral exam.
 - **At the start:** set `VARIANT` in `HexapawnState` to the letter announced, and make any other change to the constants there that the announcement asks for.
 - **Hand in** by committing and pushing:
   - your code, with `HexapawnState.VARIANT` set, and
