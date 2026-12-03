@@ -2,7 +2,7 @@
 
 **Name:** ______________________________
 
-This practice exam has the same kinds of questions as the final, with different trees, positions and programs. Plan on about **60 minutes**. Work the way you will on the final: pencil and paper, one page of notes, no devices. **Explain your work:** show each step, not just the final answer.
+This practice exam has many of the same kinds of questions as the final, with different trees, positions and programs. The final also covers topics this practice leaves out; see the study guide. Plan on about **60 minutes**. Work the way you will on the final: pencil and paper, one page of notes, no devices. **Explain your work:** show each step, not just the final answer.
 
 ---
 

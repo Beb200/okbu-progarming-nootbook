@@ -1,6 +1,4 @@
-# CIS 3723 - Computer Science II: Final Exam Study Guide (Under Construction)
-
-> **Under construction.** This guide is still being written, and more will be added before the final. Check back for the latest version. Sections marked *(to be added)* are coming.
+# CIS 3723 - Computer Science II: Final Exam Study Guide
 
 ---
 
@@ -8,9 +6,9 @@
 
 - **Format:** pencil and paper, in class, **2 hours**.
 - **Notes:** you may bring **one page of notes** (front and back). No other materials or devices.
-- **Questions:** you trace algorithms by hand, read short Java programs and explain what they do, list possible orders and outputs, and draw and read state diagrams. **You will not be asked to write code.**
+- **Questions:** you trace algorithms by hand, read short Java programs and explain what they do, list possible orders and outputs, draw and read state diagrams, and mark statements true or false with a reason. **You will not be asked to write code.**
 - **Explain your work:** show each step, not just the final answer. Partial credit is given for correct steps.
-- **Practice:** the in-class **practice exam** has the same kinds of questions as the final, with different data. Its answers are at the end of `practice_exam.md`.
+- **Practice:** the in-class **practice exam** has many of the same kinds of questions as the final, with different data. Its answers are at the end of `practice_exam.md`. The final also asks about topics the practice exam leaves out, such as thread states and `interrupt()` (Week 2) and executors and futures (Week 3), so study every section of this guide.
 
 ### Conventions on the exam
 
@@ -55,12 +53,12 @@ The cover page of the final lists these, the same as the practice exam:
 - Fill in a table of the **α and β each node receives** from its parent. A child receives its parent's *current* α and β, which may have changed since the parent was called.
 - Explain a cutoff in words: which player already has a choice at least as good, and where.
 - Explain why skipping is **safe**: no value of a skipped leaf could change the root's value. Alpha-beta always returns the same root value as minimax.
-- Say where cutoffs happen when MIN is at the root (at MAX nodes, caused by β).
+- Say where cutoffs happen in a two-level tree whose root is MIN: at the MAX nodes, caused by β (MIN's guarantee from an earlier branch).
 - Explain how **move order** affects pruning: searching the best move first prunes the most.
 
 **Common mistakes:**
 
-- Pruning under the first child of the root. Nothing can be skipped until a player has a guaranteed value.
+- Pruning too early. Nothing can be skipped until some node on the path has a guaranteed value: in a two-level tree, nothing under the root's first child is ever skipped. In a deeper tree, a cutoff *can* happen inside the first branch, using a value found earlier in that same branch.
 - Writing a node that stopped early as if its value were exact. It is only a bound (≥ or ≤).
 - Stopping a MAX node on a *small* value. A MAX node stops only on a value ≥ β; a MIN node stops only on a value ≤ α.
 
@@ -112,7 +110,7 @@ The cover page of the final lists these, the same as the practice exam:
 - Explain `interrupt()`: a **request**, not a forced stop. It sets a flag in the thread. If the thread is sleeping in `sleep()` or waiting in `join()`, its wait ends with an `InterruptedException`. What happens next is up to the thread's own `catch` code: the countdown timer (Week 2 tutorial, B.6) stops and returns, but the auto-lock timer (Week 2 exercise J3) starts its count over.
 - Explain what **virtual threads** are good for: they make *waiting* cheap, but they don't make *computing* faster.
 
-**Review:** Week 2 tutorial, Parts A and B; Week 2 exercises D1, J1 and J2.
+**Review:** Week 2 tutorial, Parts A and B; Week 2 exercises D1, J1, J2 and J3.
 
 
 ### Week 3: concurrent execution
@@ -120,7 +118,7 @@ The cover page of the final lists these, the same as the practice exam:
 **You should be able to:**
 
 - List every possible order of the actions of two **independent** threads, and decide whether a given output is possible.
-- Use `join()` when deciding what can be printed when. Code after `t.join()` runs only after `t` has finished; code before it may run at any point.
+- Use `join()` when deciding what can be printed when. Whatever a thread prints after calling `t.join()` comes after everything `t` prints. Without a `join()` between them, two threads' output can mix in any order that keeps each thread's own order.
 - Explain why we make **no assumptions about speed**: an order you never saw in testing is not an impossible order.
 - Step two state diagrams together when they share an action: a **shared** action needs both processes ready at the same moment, and whoever is ready first waits. Decide whether a sequence can happen, and where it gets stuck if not.
 - Explain **tasks** (`Runnable`, or `Callable` if it returns a result) versus the **threads** that run them, and what an `ExecutorService` does.
@@ -146,9 +144,3 @@ The cover page of the final lists these, the same as the practice exam:
 - Redo the in-class practice problems for minimax and alpha-beta, and the paper exercises from concurrency weeks 1–3, without looking at your earlier answers.
 - Answer the "Check your understanding" questions at the end of each week's concurrency tutorial.
 - Build your page of notes as you study. Good candidates: the cutoff rule and what α and β mean, the `Thread.State` table, and the "submit everything first, then collect" rule.
-
-## Still to come *(to be added)*
-
-- Review session details.
-- More practice problems.
-- Answers to questions students ask while studying.
