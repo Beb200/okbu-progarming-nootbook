@@ -33,7 +33,9 @@ public class App<S, M> {
     // The "zero" heuristic is added for you, after yours.
     // =====================================================================
     static GameSetup<?, ?> gameSetup() {
-        throw new UnsupportedOperationException("Register your game in App.gameSetup()");
+        //throw new UnsupportedOperationException("Register your game in App.gameSetup()");
+        return new GameSetup<>("Hexapawn", new HexapawnGame(), HexapawnState::new,
+                 HexapawnState.MAX_DEPTH, List.of(HexapawnHeuristics.heuristic()));
     }
     // ======================== end of the EXAM block ========================
 

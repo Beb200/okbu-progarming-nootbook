@@ -1,6 +1,8 @@
 package cis3723.okbu.edu;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.PriorityQueue;
 
 /**
  * Hexapawn, plugged into the kit through the {@link Game} interface.
@@ -28,33 +30,185 @@ public class HexapawnGame implements Game<HexapawnState, HexapawnMove> {
      * over. A pawn moves one square straight forward onto an empty square, or
      * one square diagonally forward onto a square holding an opponent's pawn.
      */
+
     @Override
     public List<HexapawnMove> getLegalMoves(HexapawnState state) {
-        throw new UnsupportedOperationException("Write HexapawnGame.getLegalMoves");
+        //throw new UnsupportedOperationException("Write HexapawnGame.getLegalMoves");
+        // Validate that the supplied state exists.
+        requireState(state);
+
+        // Finished positions have no legal moves, even if a pawn could
+        // physically move or a pawn has reached a far row.
+        if (terminalResult(state) != 0) {
+            return new ArrayList<>();
+        }
+
+        // Find the pawn character belonging to the player whose turn it is.
+        Player currentPlayer =  state.getCurrentPlayer();
+        char currentPawn = HexapawnState.pieceOf(currentPlayer);
+
+        //Find the pawn character belonging to the opposing player.
+        char opponentPawn = HexapawnState.pieceOf(currentPlayer.other());
+
+        // A pawn's direction is one row higher for X and one row lower for O.
+        int forwardRow = currentPlayer == Player.X ? 1 : -1;
+
+        // Store all legal moves found on the board.
+        List<HexapawnMove> moves = new ArrayList<>();
+
+        // Search every board row and column for the current player's pawns.
+        for (int row = 0; row < HexapawnState.ROWS; row++){
+            for(int column = 0; column < HexapawnState.COLUMNS; column++){
+                // Skip cells that do not contain the current player's pawn.
+                if (state.getPiece(row, column) != currentPawn){
+                    continue;
+                }
+
+                // Calculate the row one square directly forward.
+                int straightRow = row + forwardRow;
+
+                // Check that the straight-forward square is on the board or is empty.
+                if(Square.isOnBoard(straightRow, column)){
+                    if (state.getPiece(straightRow, column)== HexapawnState.EMPTY){
+                        //Create and add the straight move.
+                        moves.add(new HexapawnMove(
+                            new Square(row, column),
+                            new Square(straightRow, column)));
+                    }
+                }
+                // A pawn may capture on either diagonal forward column.
+            for (int diagonalColum : new int[]{column - 1, column + 1}){
+                // Check that the diagonal square is on the board and if the pwan is enemy.
+                if (Square.isOnBoard(straightRow, diagonalColum)){
+                    if(state.getPiece(straightRow, diagonalColum) == opponentPawn){
+                       // Create and add the capture move.
+                       moves.add(new HexapawnMove(
+                        new Square(row, column),
+                        new Square(straightRow, diagonalColum))); 
+                    }
+                }
+            }
+            }
+
+            
+        }
+        return moves;
     }
 
     /** The new state after the move. The given state must not change. */
     @Override
     public HexapawnState applyMove(HexapawnState state, HexapawnMove move) {
-        throw new UnsupportedOperationException("Write HexapawnGame.applyMove");
+        //throw new UnsupportedOperationException("Write HexapawnGame.applyMove");
+
+        // Reject a missing state using the existing helper.
+        requireState(state);
+
+        if (isTerminal(state)){
+            throw new IllegalStateException("Game is OVER!!!!!");
+        }
+
+        // An absent move is an invalid argument.
+        if (move == null){
+            throw new IllegalArgumentException("Move is required");
+        }
+
+        // Reject any move that getLegalMoves did not generate.
+        if(!getLegalMoves(state).contains(move)){
+            throw new IllegalArgumentException("Illegal move: " + move);
+        }
+
+        // Identify the player making the move.
+        Player currentPlayer = state.getCurrentPlayer();
+
+        // Identify that player's pawn character on the board.
+        char pawn = HexapawnState.pieceOf(currentPlayer);
+
+
+        // Copy the board
+        char[][] board = state.getBoard();
+
+        // Remove the pawn from its starting square.
+        board[move.from().row()][move.from().column()] = HexapawnState.EMPTY;
+
+        // Place the pawn on its destination square.
+        board[move.to().row()][move.to().column()] = pawn;
+
+        // Hexapawn players alternate after every move.
+        Player nextPlayer = currentPlayer.other();
+
+        return  new HexapawnState(board, nextPlayer);
     }
 
     /** True when the game is over. See "Order of the checks" in README.md. */
     @Override
     public boolean isTerminal(HexapawnState state) {
-        throw new UnsupportedOperationException("Write HexapawnGame.isTerminal");
+        //throw new UnsupportedOperationException("Write HexapawnGame.isTerminal");
+
+        requireState(state);
+
+        if (terminalResult(state) != 0) {
+            return true;
+        }
+
+        // Pawns exist but the player to move has no legal move.
+        return getLegalMoves(state).isEmpty();
     }
 
     /** +1 if X has won, -1 if O has won, 0 if nobody has won. */
     @Override
     public int getResult(HexapawnState state) {
-        throw new UnsupportedOperationException("Write HexapawnGame.getResult");
+        //throw new UnsupportedOperationException("Write HexapawnGame.getResult");
+        requireState(state);
+
+        int result = terminalResult(state);
+        if (result != 0) {
+            return result;
+        }
+
+        if (getLegalMoves(state).isEmpty()) {
+            return state.getCurrentPlayer() == Player.X ? -1 : 1;
+        }
+
+        return 0;
+    }
+
+    /**
+     * Applies the first two terminal checks: far-row pawns, then a player
+     * with no pawns. Returns 0 until the no-move check is evaluated.
+     */
+    private int terminalResult(HexapawnState state) {
+        for (int column = 0; column < HexapawnState.COLUMNS; column++) {
+            if (state.getPiece(HexapawnState.ROWS - 1, column) == HexapawnState.X) {
+                return 1;
+            }
+        }
+
+        for (int column = 0; column < HexapawnState.COLUMNS; column++) {
+            if (state.getPiece(0, column) == HexapawnState.O) {
+                return -1;
+            }
+        }
+
+        char currentPawn = HexapawnState.pieceOf(state.getCurrentPlayer());
+        for (int row = 0; row < HexapawnState.ROWS; row++) {
+            for (int column = 0; column < HexapawnState.COLUMNS; column++) {
+                if (state.getPiece(row, column) == currentPawn) {
+                    return 0;
+                }
+            }
+        }
+
+        return state.getCurrentPlayer() == Player.X ? -1 : 1;
     }
 
     /** The player to move. */
     @Override
     public Player getCurrentPlayer(HexapawnState state) {
-        throw new UnsupportedOperationException("Write HexapawnGame.getCurrentPlayer");
+        //throw new UnsupportedOperationException("Write HexapawnGame.getCurrentPlayer");
+        requireState(state);
+
+        // Return the player stored inside the immutable state.
+        return  state.getCurrentPlayer();
     }
 
     /**
@@ -63,7 +217,72 @@ public class HexapawnGame implements Game<HexapawnState, HexapawnMove> {
      */
     @Override
     public List<HexapawnMove> rankMoves(HexapawnState state) {
-        throw new UnsupportedOperationException("Write HexapawnGame.rankMoves");
+        //throw new UnsupportedOperationException("Write HexapawnGame.rankMoves");
+        requireState(state);
+
+        // Obtain exactly the legal moves for this position.
+        List<HexapawnMove> legal = getLegalMoves(state);
+
+        // Create a highest-priority move queue.
+        PriorityQueue<HexapawnMove> queue =
+            new PriorityQueue<>((first, second) -> {
+                // Compare the second move first to make larger priorities come out first.
+                int priorityDifference =
+                        Integer.compare(movePriority(state, second), movePriority(state, first));
+
+                // Preserve a deterministic order when priorities are equal.
+                if(priorityDifference != 0){
+                    return priorityDifference;
+                }
+
+                // Sort equal-priority moves by their text labels.
+                return first.toString().compareTo(second.toString());
+            });
+
+        // Add every legal move exactly once.
+        queue.addAll(legal);
+        
+        // Create the returned list.
+        List<HexapawnMove> ranked = new ArrayList<>();
+
+        // Remove moves from highest to lowest priority.
+        while (!queue.isEmpty()) {
+            // Add the highest-priority remaining move.
+            ranked.add(queue.remove());
+        }
+
+        // Return one result for every legal move.
+        return ranked;
+    }
+
+    private int movePriority(HexapawnState state, HexapawnMove move){
+        HexapawnState after = applyMove(state, move);
+
+        // An immediate terminal position is the most promising kind of move.
+        if (isTerminal(after)){
+            // Return the best score if this player wins.
+            if (getResult(after) == state.getCurrentPlayer().getResult()){
+                return 1000;
+            }
+            // Return the lowest score if the move loses.
+            return  -1000;
+        }
+
+        // Find the pawn character belonging to the opponent.
+        char opponentPawn = HexapawnState.pieceOf(state.getCurrentPlayer().other());
+
+        // A capture moves onto a square occupied by an opponent pawn.
+        if (state.getPiece(move.to()) == opponentPawn){
+            return 200;
+        }
+
+        // X advances toward higher rows.
+        if (state.getCurrentPlayer() == Player.X){
+            return 100 + move.to().row();
+        }
+
+        // O advances toward lower rows.
+        return 100 + HexapawnState.ROWS - 1 - move.to().row();
     }
 
     // ===================================================================

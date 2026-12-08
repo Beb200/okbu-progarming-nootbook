@@ -26,7 +26,33 @@ public final class HexapawnHeuristics {
 
     /** EXAM: your heuristic. */
     public static int evaluate(HexapawnState state) {
-        throw new UnsupportedOperationException("Write HexapawnHeuristics.evaluate");
+        //throw new UnsupportedOperationException("Write HexapawnHeuristics.evaluate");
+        if (state == null){
+            throw new IllegalArgumentException("State is required");
+        }
+
+        // Using long while summing so the total does not overflow an int.
+        long score = 0;
+        
+        // Examine each square using the board-size constants.
+        for (int row = 0; row < HexapawnState.ROWS; row++){
+            for(int column = 0; column < HexapawnState.COLUMNS; column++){
+                char piece = state.getPiece(row,column);
+
+                // Reward each X pawn and reward it more as it advances.
+                if (piece == HexapawnState.X) {
+                    score += 100 + 10L * row;
+                } else if (piece == HexapawnState.O){ // Penalize each O pawn and increase the penalty as it advances.
+                    score -= 100 + 10L * (HexapawnState.ROWS - 1 - row);
+                }
+            }
+        }
+
+        // Keep the result inside the range the search engine allows.
+        long limit = SearchScores.MAX_HEURISTIC;
+
+        // Return the bounded score as the required int.
+        return  (int) Math.max(-limit,Math.min(limit, score));
     }
 
     /** PROVIDED: wraps {@link #evaluate} for the search and the app. */
