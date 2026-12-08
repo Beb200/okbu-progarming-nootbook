@@ -131,7 +131,7 @@ public class GameState implements Interface<GameState, Move>{
                         //break;
                         move_to_check = board[i][j];
                         //System.out.println("move_to_check");
-                        if ((i -3 >= 0) && (j+3 <= board[i].length)){
+                        if ((i -3 >= 0) && (j+3 < board[i].length)){
                             if((i-1 >= 0) && (j+1 <= board[i].length) && (board[i-1][j+1] == move_to_check) &&
                                 (i-2 >= 0) && (j+2 <= board[i].length) && (board[i-2][j+2] == move_to_check) &&
                                 (i-3 >= 0) && (j+3 <= board[i].length) && (board[i-3][j+3] == move_to_check)){

@@ -20,7 +20,9 @@ public class Game{
     int move_num;
     static Scanner scanner = new Scanner(System.in);
     ArrayList<Integer> move_history = new ArrayList<>();
-    private static final int MINIMAX_DEPTH = 5;
+    private static final int MINIMAX_DEPTH = 4;
+    // PRD: finished games must outscore every heuristic.
+    private static final int TERMINAL_SCORE = 1_000_000;
     private long minimaxNodes; 
 
     /* 
@@ -302,8 +304,17 @@ public class Game{
             long startTime = System.nanoTime();
             minimaxNodes = 1;
 
+            // Choose the heuristic once before starting the search.
+            Function<GameState, Integer> evaluation =
+                    s -> heuristic_positional(s);
+            // Function<GameState, Integer> evaluation = s -> heuristic_threat(s);
+
             Move aiMove = choose_minimax_move(
-        state, MINIMAX_DEPTH, rules, s -> rank_moves(s));
+                    state,
+                    MINIMAX_DEPTH,
+                    rules,
+                    s -> rank_moves(s),
+                    evaluation);
 
             double elapsedMs =
                     (System.nanoTime() - startTime) / 1_000_000.0;
@@ -420,41 +431,40 @@ public <S, M> M choose_minimax_move(
         Interface<S, M> game) {
 
     return choose_minimax_move(
-            state, depth, game, game::get_legal_moves);
+            state, depth, game, game::get_legal_moves, s -> 0);
 }
 
 private <S, M> M choose_minimax_move(
         S state,
         int depth,
         Interface<S, M> game,
-        Function<S, ArrayList<M>> moveOrder) {
+        Function<S, ArrayList<M>> moveOrder,
+        Function<S, Integer> evaluate) {
 
-    if (state == null || game == null || moveOrder == null) {
+    // Validate all required inputs.
+    if (state == null || game == null ||
+            moveOrder == null) {
         throw new IllegalArgumentException(
-                "State, game, and move order must not be null");
+                "Move-selection inputs must not be null");
     }
-    if (depth < 1) {
-        throw new IllegalArgumentException("Depth must be at least 1");
-    }
+
+    // A move is impossible in an already-finished state.
     if (game.is_terminal(state)) {
         throw new IllegalStateException(
                 "Cannot choose a move in a terminal state");
     }
 
     ArrayList<M> moves = moveOrder.apply(state);
+
     if (moves.isEmpty()) {
         throw new IllegalStateException(
                 "A non-terminal state must have at least one legal move");
     }
 
     int player = game.get_current_player(state);
-    if (player != 1 && player != 2) {
-        throw new IllegalStateException("Current player must be 1 or 2");
-    }
-
-    boolean maximizing_player = (player == 1);
+    boolean maximizingPlayer = player == 1;
     M bestMove = null;
-    int bestScore = maximizing_player
+    int bestScore = maximizingPlayer
             ? Integer.MIN_VALUE
             : Integer.MAX_VALUE;
     int alpha = Integer.MIN_VALUE;
@@ -462,24 +472,32 @@ private <S, M> M choose_minimax_move(
 
     for (M move : moves) {
         S child = game.move(state, move);
-        int score = minimax_ab(
-                child, depth - 1, alpha, beta,
-                !maximizing_player, game, moveOrder);
 
-        if (bestMove == null
-                || (maximizing_player && score > bestScore)
-                || (!maximizing_player && score < bestScore)) {
+        int score = minimax_ab(
+                child,
+                depth - 1,
+                alpha,
+                beta,
+                !maximizingPlayer,
+                game,
+                moveOrder,
+                evaluate);
+
+        if (bestMove == null ||
+                (maximizingPlayer && score > bestScore) ||
+                (!maximizingPlayer && score < bestScore)) {
             bestMove = move;
             bestScore = score;
         }
 
-        if (maximizing_player) {
+        if (maximizingPlayer) {
             alpha = Math.max(alpha, bestScore);
         } else {
             beta = Math.min(beta, bestScore);
         }
     }
 
+    // The loop starts with legal moves, so bestMove must be available.
     return bestMove;
 }
 
@@ -488,12 +506,19 @@ public <S, M> int minimax_ab(
         int depth,
         int alpha,
         int beta,
-        boolean maximizing_player,
+        boolean maximizingPlayer,
         Interface<S, M> game) {
 
+    // Preserve the old 0-at-depth-zero behavior for compatibility.
     return minimax_ab(
-            state, depth, alpha, beta, maximizing_player,
-            game, game::get_legal_moves);
+            state,
+            depth,
+            alpha,
+            beta,
+            maximizingPlayer,
+            game,
+            game::get_legal_moves,
+            s -> 0);
 }
 
 private <S, M> int minimax_ab(
@@ -503,26 +528,37 @@ private <S, M> int minimax_ab(
         int beta,
         boolean maximizing_player,
         Interface<S, M> game,
-        Function<S, ArrayList<M>> moveOrder) {
+        Function<S, ArrayList<M>> moveOrder,
+        Function<S, Integer> evaluate) {
 
-    if (state == null || game == null || moveOrder == null) {
+    // Search inputs must be valid.
+    if (state == null || game == null ||
+            moveOrder == null || evaluate == null) {
         throw new IllegalArgumentException(
-                "State, game, and move order must not be null");
+                "Move-selection inputs must not be null");
     }
+
+    // Invalid negative depth should never be silently accepted.
     if (depth < 0) {
         throw new IllegalArgumentException("Depth must not be negative");
     }
 
+    // Count this state before either of the base cases.
     minimaxNodes++;
 
+    // Terminal states are checked before the depth limit.
     if (game.is_terminal(state)) {
-        return game.get_result(state);
+        return game.get_result(state) * TERMINAL_SCORE;
     }
+
+    // An unfinished state at depth zero uses the supplied heuristic.
     if (depth == 0) {
-        return 0;
+        return evaluate.apply(state);
     }
 
     ArrayList<M> moves = moveOrder.apply(state);
+
+    // Every non-terminal state is required to provide at least one move or pass move.
     if (moves.isEmpty()) {
         throw new IllegalStateException(
                 "A non-terminal state must have at least one legal move");
@@ -533,10 +569,18 @@ private <S, M> int minimax_ab(
             : Integer.MAX_VALUE;
 
     for (M move : moves) {
+        // Apply the move to make the child state.
         S child = game.move(state, move);
+
         int score = minimax_ab(
-                child, depth - 1, alpha, beta,
-                !maximizing_player, game, moveOrder);
+                child,
+                depth - 1,
+                alpha,
+                beta,
+                !maximizing_player,
+                game,
+                moveOrder,
+                evaluate);
 
         if (maximizing_player) {
             bestScore = Math.max(bestScore, score);
@@ -546,6 +590,7 @@ private <S, M> int minimax_ab(
             beta = Math.min(beta, bestScore);
         }
 
+        // Stop searching this node once the cut-off condition is reached.
         if (alpha >= beta) {
             break;
         }
@@ -554,6 +599,144 @@ private <S, M> int minimax_ab(
     return bestScore;
 }
 
+    public int heuristic_threat(GameState state) {
+        // Reject null states because heuristic code must not crash search.
+        if (state == null) {
+            throw new IllegalArgumentException("State must not be null");
+        }
+
+        int score = 0;
+        int[][] board = state.board;
+
+        // Add a score for every possible horizontal group of four.
+        for (int row = 0; row < 6; row++) {
+            for (int column = 0; column <= 3; column++) {
+                score += score_four_window(
+                        board[row][column],
+                        board[row][column + 1],
+                        board[row][column + 2],
+                        board[row][column + 3]);
+            }
+        }
+
+        // Add a score for every possible vertical group of four.
+        for (int row = 0; row <= 2; row++) {
+            for (int column = 0; column < 7; column++) {
+                score += score_four_window(
+                        board[row][column],
+                        board[row + 1][column],
+                        board[row + 2][column],
+                        board[row + 3][column]);
+            }
+        }
+
+        // Scan both diagonal directions for groups of four.
+        for (int row = 0; row <= 2; row++) {
+            for (int column = 0; column <= 3; column++) {
+                score += score_four_window(
+                        board[row][column],
+                        board[row + 1][column + 1],
+                        board[row + 2][column + 2],
+                        board[row + 3][column + 3]);
+            }
+        }
+
+        for (int row = 3; row < 6; row++) {
+            for (int column = 0; column <= 3; column++) {
+                score += score_four_window(
+                        board[row][column],
+                        board[row - 1][column + 1],
+                        board[row - 2][column + 2],
+                        board[row - 3][column + 3]);
+            }
+        }
+
+        // Positive favors Player 1; negative favors Player 2.
+        return score;
+    }
+
+    private int score_four_window(int a, int b, int c, int d) {
+        // Count pieces belonging to each player.
+        int playerOne = 0;
+        int playerTwo = 0;
+
+        // Local array makes the four windows easy to inspect repeatedly.
+        int[] cells = {a, b, c, d};
+
+        for (int cell : cells) {
+            if (cell == 1) {
+                playerOne++;
+            } else if (cell == 2) {
+                playerTwo++;
+            }
+        }
+
+        // Ignore windows containing pieces from both players.
+        if (playerOne > 0 && playerTwo > 0) {
+            return 0;
+        }
+
+        // Reward Player 1 threats positively.
+        if (playerTwo == 0) {
+            if (playerOne == 3) {
+                return 100;
+            }
+            if (playerOne == 2) {
+                return 20;
+            }
+            if (playerOne == 1) {
+                return 3;
+            }
+        }
+
+        // Penalize Player 2 threats negatively.
+        if (playerOne == 0) {
+            if (playerTwo == 3) {
+                return -100;
+            }
+            if (playerTwo == 2) {
+                return -20;
+            }
+            if (playerTwo == 1) {
+                return -3;
+            }
+        }
+
+        // Empty windows and completed mixed windows have no threat score.
+        return 0;
+    }
+
+    public int heuristic_positional(GameState state) {
+        // Reject null states before using the board.
+        if (state == null) {
+            throw new IllegalArgumentException("State must not be null");
+        }
+
+        // Center and middle positions are strategically more important.
+        int[][] weights = {
+            {1, 2, 3, 4, 3, 2, 1},
+            {1, 2, 3, 4, 3, 2, 1},
+            {2, 3, 4, 5, 4, 3, 2},
+            {2, 3, 4, 5, 4, 3, 2},
+            {1, 2, 3, 4, 3, 2, 1},
+            {1, 2, 3, 4, 3, 2, 1}
+        };
+
+        int positionalScore = 0;
+
+        for (int row = 0; row < 6; row++) {
+            for (int column = 0; column < 7; column++) {
+                if (state.board[row][column] == 1) {
+                    positionalScore += weights[row][column];
+                } else if (state.board[row][column] == 2) {
+                    positionalScore -= weights[row][column];
+                }
+            }
+        }
+
+        // Positional and threat scores are combined in one Player-1-perspective score.
+        return positionalScore + heuristic_threat(state);
+    }
     public static void main(String[] args){
         boolean game_next = true;
         while(game_next == true){
@@ -594,8 +777,141 @@ private <S, M> int minimax_ab(
             
         }
     }
-}
     
+    public void tournament(
+        Function<GameState, Integer> heuristicA,
+        Function<GameState, Integer> heuristicB,
+        int numGames,
+        int seed) {
+
+    // A zero or negative game count is meaningless.
+    if (numGames < 1) {
+        throw new IllegalArgumentException(
+                "numGames must be at least 1");
+    }
+
+    // Seeded randomization makes repeated tournament runs reproducible.
+    Random random = new Random(seed);
+
+    // Keep tournament data in memory until it is written to the CSV.
+    ArrayList<String[]> tournamentRows = new ArrayList<>();
+
+    for (int gameNumber = 1;
+         gameNumber <= numGames;
+         gameNumber++) {
+
+        GameState state = new GameState();
+        int moveCount = 0;
+
+        // Odd games give Player 1 to Heuristic A.
+        boolean heuristicAStarts = gameNumber % 2 == 1;
+        String firstPlayerHeuristic =
+                heuristicAStarts ? "threat" : "positional";
+
+        // Make the first move with the random number generator.
+        ArrayList<Move> firstMoves =
+                state.get_legal_moves(state);
+        Move firstMove =
+                firstMoves.get(random.nextInt(firstMoves.size()));
+        state = state.move(state, firstMove);
+        moveCount++;
+
+        // Make the second move using the opposite player.
+        if (!state.is_terminal(state)) {
+            ArrayList<Move> secondMoves =
+                    state.get_legal_moves(state);
+            Move secondMove =
+                    secondMoves.get(random.nextInt(secondMoves.size()));
+            state = state.move(state, secondMove);
+            moveCount++;
+        }
+
+        // Continue with deterministic alpha-beta searches.
+        while (!state.is_terminal(state)) {
+            int player = state.curent_player;
+            Function<GameState, Integer> currentHeuristic;
+
+            if ((player == 1 && heuristicAStarts) ||
+                (player == 2 && !heuristicAStarts)) {
+                currentHeuristic = heuristicA;
+            } else {
+                currentHeuristic = heuristicB;
+            }
+
+            Move aiMove = choose_minimax_move(
+                    state,
+                    MINIMAX_DEPTH,
+                    state,
+                    s -> rank_moves(s),
+                    currentHeuristic);
+
+            state = state.move(state, aiMove);
+            moveCount++;
+        }
+
+        int result = state.get_result(state);
+        String winner;
+
+        if (result == 1) {
+            winner = heuristicAStarts ? "threat" : "positional";
+        } else if (result == -1) {
+            winner = heuristicAStarts ? "positional" : "threat";
+        } else {
+            winner = "draw";
+        }
+
+        tournamentRows.add(new String[] {
+                String.valueOf(gameNumber),
+                firstPlayerHeuristic,
+                winner,
+                String.valueOf(moveCount)
+        });
+    }
+
+    // Reuse OpenCSV already declared in pom.xml.
+    try (com.opencsv.CSVWriter writer =
+                 new com.opencsv.CSVWriter(
+                         new java.io.FileWriter(
+                                 "tournament_results.csv",
+                                 false))) {
+
+        writer.writeNext(new String[] {
+                "game_number",
+                "first_player_heuristic",
+                "winner_heuristic",
+                "num_moves"
+        });
+
+        for (String[] row : tournamentRows) {
+            writer.writeNext(row);
+        }
+    } catch (IOException exception) {
+        exception.printStackTrace();
+    }
+
+    // Print the required deterministic seed and depth summary.
+    System.out.println("Tournament seed: " + seed);
+    System.out.println("Tournament depth: " + MINIMAX_DEPTH);
+
+    int threatWins = 0;
+    int positionalWins = 0;
+    int draws = 0;
+
+    for (String[] row : tournamentRows) {
+        if (row[2].equals("threat")) {
+            threatWins++;
+        } else if (row[2].equals("positional")) {
+            positionalWins++;
+        } else {
+            draws++;
+        }
+    }
+
+    System.out.println("Threat wins: " + threatWins);
+    System.out.println("Positional wins: " + positionalWins);
+    System.out.println("Draws: " + draws);
+}
+}
 
     
     
