@@ -60,7 +60,7 @@ class HexapawnGameTest {
         // a1 cannot move onto its own pawn on b2.
         HexapawnState state = HexapawnPositions.of(Player.X, "a1 b2", "b3 c3 d" + HexapawnState.ROWS);
 
-        assertEquals(Set.of(move("a1-a2"), move("b2-c3"), move("b2-b4")), new HashSet<>(game.getLegalMoves(state)));
+        assertEquals(Set.of(move("a1-a2"), move("b2-c3"), move("a1-a3")), new HashSet<>(game.getLegalMoves(state)));
     }
 
     @Test

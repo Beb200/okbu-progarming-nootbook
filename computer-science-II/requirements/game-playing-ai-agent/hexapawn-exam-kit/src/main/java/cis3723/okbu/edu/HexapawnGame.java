@@ -31,6 +31,8 @@ public class HexapawnGame implements Game<HexapawnState, HexapawnMove> {
      * one square diagonally forward onto a square holding an opponent's pawn.
      */
 
+    boolean draw = false;
+
     @Override
     public List<HexapawnMove> getLegalMoves(HexapawnState state) {
         //throw new UnsupportedOperationException("Write HexapawnGame.getLegalMoves");
@@ -81,8 +83,8 @@ public class HexapawnGame implements Game<HexapawnState, HexapawnMove> {
 
                 //Check if pawn can move two squares
                 if(Square.isOnBoard(twoStraightRow, column)){
-                    if (state.getPiece(twoStraightRow, column)== HexapawnState.EMPTY){
-                        if(column == 1){
+                    if (state.getPiece(twoStraightRow, column)== HexapawnState.EMPTY && state.getPiece(straightRow, column)== HexapawnState.EMPTY ){
+                        if(row == 0){
                             moves.add(new HexapawnMove(
                                 new Square(row, column),
                                 new Square(twoStraightRow, column)));
@@ -159,6 +161,10 @@ public class HexapawnGame implements Game<HexapawnState, HexapawnMove> {
 
         requireState(state);
 
+        //if(draw == true){
+        //    return true;
+        //}
+
         if (terminalResult(state) != 0) {
             return true;
         }
@@ -194,6 +200,7 @@ public class HexapawnGame implements Game<HexapawnState, HexapawnMove> {
         }
 
         if (getLegalMoves(state).isEmpty() && playerHasPawns){
+            draw = true;
             return 0;
         }
 
