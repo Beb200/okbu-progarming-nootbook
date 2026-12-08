@@ -52,6 +52,7 @@ public class HexapawnGame implements Game<HexapawnState, HexapawnMove> {
 
         // A pawn's direction is one row higher for X and one row lower for O.
         int forwardRow = currentPlayer == Player.X ? 1 : -1;
+        int twoForwardRow = currentPlayer == Player.X ? 2 : -2;
 
         // Store all legal moves found on the board.
         List<HexapawnMove> moves = new ArrayList<>();
@@ -66,6 +67,7 @@ public class HexapawnGame implements Game<HexapawnState, HexapawnMove> {
 
                 // Calculate the row one square directly forward.
                 int straightRow = row + forwardRow;
+                int twoStraightRow = row + twoForwardRow;
 
                 // Check that the straight-forward square is on the board or is empty.
                 if(Square.isOnBoard(straightRow, column)){
@@ -74,6 +76,17 @@ public class HexapawnGame implements Game<HexapawnState, HexapawnMove> {
                         moves.add(new HexapawnMove(
                             new Square(row, column),
                             new Square(straightRow, column)));
+                    }
+                }
+
+                //Check if pawn can move two squares
+                if(Square.isOnBoard(twoStraightRow, column)){
+                    if (state.getPiece(twoStraightRow, column)== HexapawnState.EMPTY){
+                        if(column == 1){
+                            moves.add(new HexapawnMove(
+                                new Square(row, column),
+                                new Square(twoStraightRow, column)));
+                        }
                     }
                 }
                 // A pawn may capture on either diagonal forward column.
@@ -163,6 +176,25 @@ public class HexapawnGame implements Game<HexapawnState, HexapawnMove> {
         int result = terminalResult(state);
         if (result != 0) {
             return result;
+        }
+
+        //blaocked player draws
+        Player currentPlayer =  state.getCurrentPlayer();
+        char currentPawn = HexapawnState.pieceOf(currentPlayer);
+        boolean playerHasPawns = false;
+
+        // Search every board row and column for the current player's pawns.
+        for (int row = 0; row < HexapawnState.ROWS; row++){
+            for(int column = 0; column < HexapawnState.COLUMNS; column++){
+                // cells that do contain the current player's pawn.
+                if (state.getPiece(row, column) == currentPawn){
+                    playerHasPawns = true;
+                }
+            }
+        }
+
+        if (getLegalMoves(state).isEmpty() && playerHasPawns){
+            return 0;
         }
 
         if (getLegalMoves(state).isEmpty()) {

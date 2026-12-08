@@ -29,7 +29,7 @@ public final class HexapawnState {
     // announces, and make any other change to the constants below that the
     // announcement asks for. Leave it as "BASE" until then.
     // =====================================================================
-    public static final String VARIANT = "BASE";
+    public static final String VARIANT = "BC";
 
     /** Number of columns (a to d). Use this, not a literal. */
     public static final int COLUMNS = 4;

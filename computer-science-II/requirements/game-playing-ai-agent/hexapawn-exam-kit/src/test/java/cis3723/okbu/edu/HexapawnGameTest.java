@@ -32,13 +32,13 @@ class HexapawnGameTest {
     // ---- getLegalMoves, applyMove, getCurrentPlayer ----
 
     @Test
-    void startingPositionHasFourForwardMovesWithXToMove() {
+    void startingPositionHasFourForwardMovesWithXToMove() { //changed
         HexapawnState start = new HexapawnState();
 
         assertEquals(Player.X, game.getCurrentPlayer(start));
-        assertEquals(Set.of(move("a1-a2"), move("b1-b2"), move("c1-c2"), move("d1-d2")),
+        assertEquals(Set.of(move("a1-a2"), move("a1-a3"), move("b1-b2"), move("b1-b3"), move("c1-c2"), move("c1-c3"), move("d1-d2"), move("d1-d3") ),
                 new HashSet<>(game.getLegalMoves(start)));
-        assertEquals(4, game.getLegalMoves(start).size());
+        assertEquals(8, game.getLegalMoves(start).size());
     }
 
     @Test
@@ -60,7 +60,7 @@ class HexapawnGameTest {
         // a1 cannot move onto its own pawn on b2.
         HexapawnState state = HexapawnPositions.of(Player.X, "a1 b2", "b3 c3 d" + HexapawnState.ROWS);
 
-        assertEquals(Set.of(move("a1-a2"), move("b2-c3")), new HashSet<>(game.getLegalMoves(state)));
+        assertEquals(Set.of(move("a1-a2"), move("b2-c3"), move("b2-b4")), new HashSet<>(game.getLegalMoves(state)));
     }
 
     @Test
@@ -103,12 +103,12 @@ class HexapawnGameTest {
     }
 
     @Test
-    void check3PlayerWithPawnsButNoMoveLoses() {
+    void check3PlayerWithPawnsButNoMoveDraws() {//was - check3PlayerWithPawnsButNoMoveLoses
         // X's only pawn faces O's pawn head on and has nothing to capture.
         HexapawnState blocked = HexapawnPositions.of(Player.X, "a2", "a3");
 
         assertTrue(game.isTerminal(blocked));
-        assertEquals(-1, game.getResult(blocked));
+        assertEquals(0, game.getResult(blocked));
         assertTrue(game.getLegalMoves(blocked).isEmpty());
     }
 
